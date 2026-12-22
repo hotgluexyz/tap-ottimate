@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from functools import cached_property
 from typing import Any
+from urllib.parse import parse_qsl, urlparse
 
 import requests
 from hotglue_singer_sdk.authenticators import APIAuthenticatorBase
@@ -57,8 +58,12 @@ class OttimateStream(RESTStream):
         if response.status_code == 404:
             return False
         body = response.json()
-        page, limit, count = body.get("page"), body.get("limit"), body.get("count")
-        if page is None or limit is None or count is None:
+        # Not every list endpoint echoes page and limit, so fall back to the request's.
+        sent = dict(parse_qsl(urlparse(response.request.url).query))
+        page = body.get("page") or sent.get("page") or 1
+        limit = body.get("limit") or sent.get("limit")
+        count = body.get("count")
+        if limit is None or count is None:
             return False
         return int(page) * int(limit) < int(count)
 
